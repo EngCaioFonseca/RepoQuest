@@ -168,6 +168,11 @@ activity streak. Repeated syncs must not award the same contribution twice.
   nothing is written to disk.
 - `CLOUD_SAVE`: set to `gist` for cloud save (default off). See
   [Cloud save](#cloud-save).
+- `COLLECTOSS_API_URL`: optional base URL of a [CollectOSS](https://github.com/chaoss/CollectOSS)
+  instance (its root or its `/api/unstable` base). Enables the
+  [Leaderboard](#leaderboard) page.
+- `COLLECTOSS_API_TOKEN`: optional, server-only bearer token for CollectOSS
+  instances that refuse anonymous reads.
 
 **Database path compatibility is implemented.** The server uses the first
 nonblank value of `DATABASE_PATH`, then the legacy `REPOQUEST_DB_PATH` variable,
@@ -237,6 +242,18 @@ including any SQLite WAL files, or use a SQLite-aware online backup tool.
 Restore into a writable data directory before restarting. A host bind mount
 instead of the named volume must be writable by the image's `node` user.
 
+### Leaderboard
+
+The `/leaderboard` page ranks every contributor to one of your tracked
+repositories by commits, pull requests, issues and comments, from the
+`/repos/:repo_id/contributors` metric of the CollectOSS instance in
+`COLLECTOSS_API_URL`. The repository must be collected by that instance.
+CollectOSS identifies contributors by a UUID that embeds the numeric GitHub
+user id; RepoQuest decodes it and resolves logins from your imported evidence,
+then GitHub (`GITHUB_TOKEN` if set, anonymous otherwise), caching them in
+SQLite. Names GitHub cannot resolve yet (rate limit) show as
+`GitHub user #id` until the next refresh. Your synced character is highlighted.
+
 ## API and sharing
 
 The source of truth is [`src/lib/contracts.ts`](src/lib/contracts.ts).
@@ -250,6 +267,12 @@ The source of truth is [`src/lib/contracts.ts`](src/lib/contracts.ts).
 - `GET /api/share`: `image/svg+xml` character card from the active snapshot,
   explicitly marked demo/live and global/repository scope. Intended for download and manual sharing;
   this does not publish a profile or create a hosted public URL.
+- `POST /api/leaderboard`: JSON `{ "repository": "chaoss/8Knot" }` for a
+  tracked repository. Returns a `Leaderboard` of the top 25 contributors from
+  CollectOSS, plus your own entry when you rank lower. Errors:
+  `collectoss_not_configured` (503), `repository_not_tracked` and
+  `repository_not_collected` (404), `collectoss_unavailable` and
+  `collectoss_unauthorized` (502/503).
 - `PATCH /api/profile`: saves the current contributor's self-reported Mage
   preferences with JSON `{ "username": "octocat", "preference":
   { "isAiEngineer": true, "aiToolUsage": "frequent" } }`.
