@@ -5,7 +5,7 @@ import { buildDemoDashboard } from "@/lib/domain/demo";
 import { deriveProgression } from "@/lib/domain/progression";
 import { restoreFromCloudOnce, storageStatus } from "./cloud-save";
 import { emptyCoverage, readClassPreference, readCoverageForUser, readEvidence, readProfile, readRepositories, readSyncState } from "./repository";
-import { resolveTrackedScope } from "./scope";
+import { resolveTrackedScope, trackedRepositoriesOf } from "./scope";
 
 function mapWarnings(coverages: RepositoryCoverage[]): string[] {
   const warnings: string[] = [];
@@ -54,7 +54,7 @@ export async function buildDashboardSnapshot(forUsername?: string | null, reques
     return demo;
   }
 
-  const trackedRepositories = sync.selectedRepositories.length > 0 ? sync.selectedRepositories : [...DEFAULT_REPOSITORIES];
+  const trackedRepositories = trackedRepositoriesOf(sync.selectedRepositories);
   const scope = resolveTrackedScope(requestedScope, trackedRepositories);
   const profile = readProfile(username) ?? {
     username,

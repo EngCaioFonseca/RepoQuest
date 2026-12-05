@@ -1,5 +1,5 @@
 import "server-only";
-import { dashboardScopeQuerySchema, type DashboardScope } from "@/lib/contracts";
+import { DEFAULT_REPOSITORIES, dashboardScopeQuerySchema, type DashboardScope } from "@/lib/contracts";
 import { KnownApiError } from "./api-error";
 
 export class ScopeError extends KnownApiError {}
@@ -30,4 +30,9 @@ export function resolveTrackedScope(scope: DashboardScope, trackedRepositories: 
     throw new ScopeError("repository_not_tracked", `Repository ${scope.repositoryId} is not tracked.`, 404);
   }
   return { kind: "repository", repositoryId: canonical };
+}
+
+/** The tracked repository set: the synced selection, or the defaults before any sync. */
+export function trackedRepositoriesOf(selectedRepositories: string[]): string[] {
+  return selectedRepositories.length > 0 ? selectedRepositories : [...DEFAULT_REPOSITORIES];
 }
