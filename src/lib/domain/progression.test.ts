@@ -122,6 +122,45 @@ describe("progression", () => {
     expect(first.progression.rank).toBe("D");
   });
 
+  it("does not credit pull requests that are not merged", () => {
+    const unmerged = [
+      { ...evidence()[0], id: "e-open-pr", state: "open" as const },
+      { ...evidence()[0], id: "e-closed-pr", state: "closed" as const },
+    ];
+    const onlyUnmerged = deriveProgression(
+      { username: "engcaiofonseca", displayName: "Eng", avatarUrl: null },
+      repos(),
+      unmerged,
+      { kind: "global" },
+      ["chaoss/8Knot"],
+      "live",
+      true,
+      [],
+      null,
+      NOW,
+    );
+    expect(onlyUnmerged.evidence.map((item) => item.xp)).toEqual([0, 0]);
+    expect(onlyUnmerged.progression.totalXp).toBe(0);
+    expect(onlyUnmerged.achievements.find((achievement) => achievement.id === "merge-initiate")).toMatchObject({ progress: 0, unlockedAt: null });
+    expect(onlyUnmerged.progression.titles).toEqual([]);
+
+    const withMerged = deriveProgression(
+      { username: "engcaiofonseca", displayName: "Eng", avatarUrl: null },
+      repos(),
+      [...unmerged, evidence()[0]],
+      { kind: "global" },
+      ["chaoss/8Knot"],
+      "live",
+      true,
+      [],
+      null,
+      NOW,
+    );
+    expect(withMerged.progression.totalXp).toBe(XP_RULES.mergedEngineeringPr);
+    expect(withMerged.achievements.find((achievement) => achievement.id === "merge-initiate")).toMatchObject({ progress: 1, evidenceIds: ["e-pr"] });
+    expect(withMerged.evidence.find((item) => item.id === "e-open-pr")?.xp).toBe(0);
+  });
+
   it("escapes untrusted content in SVG and omits contribution details", () => {
     const snapshot = deriveProgression(
       { username: "engcaiofonseca", displayName: "<script>x</script>", avatarUrl: null },

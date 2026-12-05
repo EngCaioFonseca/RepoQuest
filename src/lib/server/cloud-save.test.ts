@@ -284,3 +284,43 @@ describe("cloud save to a GitHub Gist", () => {
     expect(snapshot.storage?.restoredFromCloud).toBe(false);
   });
 });
+
+describe("restore validation", () => {
+  it("skips saved evidence rows with unknown enum values instead of failing the restore", async () => {
+    const github = fakeGitHubWithGists();
+    const evidence = (id: string, track: string) => ({
+      id, username: USERNAME, actor_login: USERNAME, actor_id: 1, repository_id: REPO, kind: "pull_request", track,
+      title: id, url: `https://github.com/${REPO}/pull/1`, occurred_at: "2020-01-01T00:00:00Z", state: "merged", reason: "", imported_at: "2030-01-01T00:00:00Z",
+    });
+    const save = {
+      format: "repoquest-save",
+      version: 1,
+      savedAt: "2030-01-01T00:00:00.000Z",
+      profile: { username: USERNAME, display_name: "Eng", avatar_url: null, is_ai_engineer: false, ai_tool_usage: "unspecified", mage_quiz_json: null, updated_at: "2030-01-01T00:00:00Z" },
+      syncState: { selected_repositories_json: `["${REPO}"]`, last_synced_at: null, warnings_json: "[]" },
+      repositories: [{ id: REPO, owner: "chaoss", name: "CollectOSS", url: `https://github.com/${REPO}`, description: "" }],
+      coverage: [{
+        username: USERNAME, repository_id: REPO, requested_scope: "all_accessible_history", supported_kinds_json: "[]", backfill_status: "complete",
+        oldest_evidence_at: null, newest_evidence_at: null, last_attempt_at: "2030-01-01T00:00:00Z", last_successful_sync_at: null,
+        covered_through: null, can_resume: false, limitations_json: "[]", failure_reason: null, retry_at: null, checkpoint_json: null,
+      }],
+      evidence: [evidence("good", "engineering"), evidence("bad-track", "quantum")],
+    };
+    github.gists.set("gist1", {
+      id: "gist1",
+      updated_at: "2030-01-01T00:00:00.000Z",
+      public: false,
+      description: "RepoQuest cloud save. Managed by RepoQuest; edit with care.",
+      files: { [SAVE_FILE]: JSON.stringify(save) },
+    });
+    vi.stubGlobal("fetch", vi.fn(github.fetchMock));
+    const install = await freshInstall({ env: { CLOUD_SAVE: "gist" } });
+    const snapshot = await install.dashboard.buildDashboardSnapshot();
+    expect(snapshot.storage?.restoredFromCloud).toBe(true);
+    expect(snapshot.evidence.map((item) => item.id)).toEqual(["good"]);
+    expect(snapshot.progression.totalXp).toBe(120);
+    const { database } = await import("./db");
+    const rows = database().prepare("SELECT id FROM evidence ORDER BY id ASC").all() as Array<{ id: string }>;
+    expect(rows.map((row) => row.id)).toEqual(["good"]);
+  });
+});
