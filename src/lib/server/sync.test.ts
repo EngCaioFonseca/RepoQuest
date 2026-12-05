@@ -879,7 +879,7 @@ describe("sync service", () => {
     expect(inc3.dashboard.evidence.some((item: { id: string }) => item.id === "gh:pr:chaoss/collectoss:13")).toBe(true);
   });
 
-  it("resumes older v3 checkpoints missing startedAt by falling back to current run start time", async () => {
+  it("restarts older v3 backfill checkpoints missing startedAt from the first page", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const t2 = "2026-01-01T10:10:00.000Z";
     const fetchSpy = vi.fn(buildFetchMock({ paginated: true }));
@@ -910,13 +910,13 @@ describe("sync service", () => {
     vi.setSystemTime(new Date(t2));
     const resumed = await syncFromGitHub(req);
     expect(resumed.partial).toBe(false);
-    expect(resumed.warnings.join(" ")).not.toMatch(/legacy checkpoint format/i);
+    expect(resumed.warnings.join(" ")).toMatch(/legacy checkpoint format/i);
     const pullsPages = fetchSpy.mock.calls
       .map(([request]) => new URL(typeof request === "string" ? request : request instanceof URL ? request.toString() : request.url))
       .filter((url) => url.pathname === "/repos/chaoss/CollectOSS/pulls")
       .map((url) => url.searchParams.get("page"));
-    expect(pullsPages).toContain("2");
-    expect(pullsPages).not.toContain("1");
+    // Pages scanned before the upgrade are scanned again, so activity on them is not skipped.
+    expect(pullsPages).toContain("1");
     const coverage = resumed.dashboard.repositories.find((repo: { id: string }) => repo.id === "chaoss/CollectOSS")?.coverage;
     expect(coverage?.coveredThrough).toBe(t2);
   });

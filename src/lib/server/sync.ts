@@ -122,6 +122,9 @@ function parseCheckpoint(value: unknown): { checkpoint: CoverageCheckpoint | nul
   const issuePage = typeof row.issuePage === "number" && row.issuePage > 0 ? Math.floor(row.issuePage) : 1;
   const watermark = typeof row.watermark === "string" ? row.watermark : null;
   const startedAt = typeof row.startedAt === "string" ? row.startedAt : null;
+  // A backfill saved before `startedAt` existed cannot say when its first page was scanned, so
+  // any completion watermark could skip activity on pages it already passed: rescan from page 1.
+  if (mode === "backfill" && startedAt === null) return { checkpoint: null, legacy: true };
   return {
     checkpoint: {
       version: CHECKPOINT_VERSION,
@@ -207,9 +210,9 @@ async function syncRepository(username: string, repositoryIdInput: string): Prom
     : incrementalMode
       ? existing?.coverage.coveredThrough ?? now
       : null;
-  // Checkpoints written before `startedAt` existed: an incremental one still knows where its
-  // sync began (its watermark), which is the conservative choice; a backfill has nothing earlier.
-  const runStartedAt = checkpoint?.startedAt ?? (checkpoint?.mode === "incremental" ? checkpoint.watermark : null) ?? now;
+  // An incremental checkpoint written before `startedAt` existed falls back to its own watermark,
+  // where its sync began; legacy backfills were already restarted by parseCheckpoint.
+  const runStartedAt = checkpoint?.startedAt ?? checkpoint?.watermark ?? now;
   const start = checkpoint ?? initialCheckpoint(incrementalMode ? "incremental" : "backfill", incrementalWatermark, runStartedAt);
   let pullPage = start.pullPage;
   let pullIndex = start.pullIndex;
