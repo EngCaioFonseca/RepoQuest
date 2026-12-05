@@ -227,7 +227,9 @@ Native Docker Engine has not been separately tested.
 
 ```sh
 cp .env.example .env
-# Optionally set GITHUB_TOKEN in .env for live imports.
+# Optionally set GITHUB_TOKEN in .env for live imports, and COLLECTOSS_API_URL
+# for the leaderboard. Inside the container, a CollectOSS API on your machine is
+# http://host.docker.internal:<port>, not localhost.
 docker compose up --build -d
 docker compose logs -f repoquest
 ```
