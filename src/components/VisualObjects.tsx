@@ -1,4 +1,4 @@
-import type { CharacterClassId, MagePathId, MasteryDisciplineId, SkillTrack } from "@/lib/contracts";
+import type { CharacterClassId, EvidenceKind, MagePathId, MasteryDisciplineId, SkillTrack } from "@/lib/contracts";
 import type { RelicRarity } from "@/lib/client/relics";
 
 const CLASS_ART: Record<CharacterClassId, { src: string; alt: string }> = {
@@ -427,7 +427,7 @@ export function RealmCrest({ tone }: { tone: string }) {
 }
 
 /** Crisp vector icon for Contribution Evidence kinds (PR, Review, Issue). */
-export function EvidenceKindIcon({ kind, track }: { kind: string; track: SkillTrack }) {
+export function EvidenceKindIcon({ kind, track }: { kind: EvidenceKind; track: SkillTrack }) {
   return (
     <span className={`ev-icon ev-${track}`} aria-hidden="true">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none">

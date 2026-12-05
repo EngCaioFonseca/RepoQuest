@@ -128,7 +128,7 @@ export function Recent({ items, incomplete }: { items: ContributionView[]; incom
               <EvidenceKindIcon kind={c.kind} track={c.track} />
               <div>
                 {c.url ? <a href={c.url} target="_blank" rel="noopener noreferrer">{c.title}</a> : <span>{c.title}</span>}
-                <p className="meta"><span>{c.kind}, {c.state}</span><span>{c.repo}</span><span>{formatDate(c.occurredAt)}</span><span>{c.track}</span></p>
+                <p className="meta"><span>{c.kind.replace("_", " ")}, {c.state}</span><span>{c.repo}</span><span>{formatDate(c.occurredAt)}</span><span>{c.track}</span></p>
                 <p className="small">{c.reason}</p>
               </div>
               <span className="chip">+{c.xp} XP</span>
