@@ -87,6 +87,8 @@ function pullEvidence(count: number): ContributionEvidence[] {
   }));
 }
 
+const NOW = new Date("2024-04-01T12:00:00Z");
+
 describe("progression", () => {
   it("is deterministic and stable across recalculation", () => {
     const first = deriveProgression(
@@ -99,6 +101,7 @@ describe("progression", () => {
       true,
       [],
       "2024-03-02T00:00:00.000Z",
+      NOW,
     );
     const second = deriveProgression(
       { username: "engcaiofonseca", displayName: "Eng", avatarUrl: null },
@@ -110,9 +113,11 @@ describe("progression", () => {
       true,
       [],
       "2024-03-02T00:00:00.000Z",
+      NOW,
     );
-    expect(first.progression).toEqual(second.progression);
-    expect(first.achievements).toEqual(second.achievements);
+    expect(first).toEqual(second);
+    expect(first.generatedAt).toBe(NOW.toISOString());
+    expect(first.quests[0]?.id).toBe(`bounty-${NOW.toISOString().slice(0, 7)}`);
     expect(first.progression.totalXp).toBe(250);
     expect(first.progression.rank).toBe("D");
   });
@@ -128,6 +133,7 @@ describe("progression", () => {
       true,
       ["warn <unsafe>"],
       "2024-03-02T00:00:00.000Z",
+      NOW,
     );
     const svg = renderShareSvg(snapshot);
     expect(svg).toContain("&lt;script&gt;x&lt;/script&gt;");
@@ -161,6 +167,7 @@ describe("progression", () => {
       true,
       [],
       null,
+      NOW,
     );
     const at = deriveProgression(
       { username: "engcaiofonseca", displayName: "Eng", avatarUrl: null },
@@ -172,6 +179,7 @@ describe("progression", () => {
       true,
       [],
       null,
+      NOW,
     );
     expect(below.progression.rank).toBe("D");
     expect(at.progression.rank).toBe("C");
@@ -189,6 +197,7 @@ describe("progression", () => {
       true,
       [],
       null,
+      NOW,
     );
     const realmTriple = snapshot.achievements.find((achievement) => achievement.id === "realm-triple");
     expect(realmTriple?.description).toMatch(/third tracked repository|3 repositories|add a third/i);
@@ -260,6 +269,7 @@ describe("progression", () => {
       true,
       [],
       null,
+      NOW,
     );
     const localA = deriveProgression(
       { username: "engcaiofonseca", displayName: "Eng", avatarUrl: null },
@@ -271,6 +281,7 @@ describe("progression", () => {
       true,
       [],
       null,
+      NOW,
     );
     expect(global.characterClass.id).toBe("adventurer");
     expect(localA.characterClass.id).toBe("healer");
@@ -288,6 +299,7 @@ describe("progression", () => {
       true,
       [],
       null,
+      NOW,
       { isAiEngineer: false, aiToolUsage: "none", mageQuiz: null },
       true,
     );
@@ -301,6 +313,7 @@ describe("progression", () => {
       true,
       [],
       null,
+      NOW,
       { isAiEngineer: false, aiToolUsage: "frequent", mageQuiz: null },
       true,
     );
