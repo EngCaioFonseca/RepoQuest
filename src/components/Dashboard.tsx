@@ -135,6 +135,7 @@ export function Dashboard() {
         <nav id="nav" aria-label="Sections" className={menu ? "open" : ""}>
           {NAV.map(([id, label]) => <a key={id} href={`#${id}`} onClick={() => { setMenu(false); setPanelOpen(id, true); }}>{label}</a>)}
           <Link href={`/quests${scopeQuery(scope)}`} onClick={() => setMenu(false)}>Quest log</Link>
+          <Link href={`/leaderboard${scopeQuery(scope)}`} onClick={() => setMenu(false)}>Leaderboard</Link>
           <Link href={`/about${scopeQuery(scope)}`} onClick={() => setMenu(false)}>Guide</Link>
         </nav>
       </header>
