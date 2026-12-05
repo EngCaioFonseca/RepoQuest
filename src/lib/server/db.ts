@@ -67,6 +67,13 @@ const SCHEMA_SQL = `
   CREATE INDEX IF NOT EXISTS idx_evidence_username_time ON evidence(username, occurred_at DESC);
   CREATE INDEX IF NOT EXISTS idx_evidence_repo_user ON evidence(username, repository_id);
 
+  CREATE TABLE IF NOT EXISTS github_users (
+    id INTEGER PRIMARY KEY,
+    login TEXT NOT NULL,
+    avatar_url TEXT,
+    resolved_at TEXT NOT NULL
+  );
+
   CREATE TABLE IF NOT EXISTS sync_state (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     username TEXT,

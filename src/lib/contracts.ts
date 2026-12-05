@@ -3,6 +3,7 @@
  * GET /api/dashboard[?repository=owner%2Frepo] -> DashboardSnapshot
  * POST /api/sync (SyncRequest) -> SyncResponse or ApiError
  * GET /api/share[?repository=owner%2Frepo] -> image/svg+xml (same scope rules)
+ * POST /api/leaderboard (LeaderboardRequest) -> Leaderboard or ApiError
  * Dates are ISO-8601 strings; GitHub identities and slugs are case-insensitive.
  */
 import { z } from "zod";
@@ -361,6 +362,42 @@ export interface SyncResponse {
   /** Optional reset time when a partial import encountered a rate limit. */
   retryAt?: string;
 }
+
+/** One contributor row of a repository leaderboard, read from a CollectOSS instance. */
+export interface LeaderboardEntry {
+  /** 1-based position by total contributions. */
+  position: number;
+  /** Numeric GitHub user id decoded from the CollectOSS contributor id; null for non-GitHub identities. */
+  githubId: number | null;
+  /** Resolved GitHub login; null when it could not be resolved yet. */
+  login: string | null;
+  avatarUrl: string | null;
+  commits: number;
+  pullRequests: number;
+  issues: number;
+  /** Commit, issue and pull request comments together. */
+  comments: number;
+  total: number;
+  /** True for the active RepoQuest contributor. */
+  isYou: boolean;
+}
+
+export interface Leaderboard {
+  repositoryId: string;
+  source: "collectoss";
+  generatedAt: string;
+  /** Contributors CollectOSS reports for the repository, before the top-N cut. */
+  contributorCount: number;
+  entries: LeaderboardEntry[];
+  /** The active contributor when ranked below the shown entries; null otherwise. */
+  you: LeaderboardEntry | null;
+  warnings: string[];
+}
+
+export const leaderboardRequestSchema = z.object({
+  repository: repositorySlugSchema,
+}).strict();
+export type LeaderboardRequest = z.infer<typeof leaderboardRequestSchema>;
 
 export interface ApiError {
   error: {
