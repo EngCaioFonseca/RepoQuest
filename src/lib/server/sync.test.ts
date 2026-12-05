@@ -296,6 +296,7 @@ describe("sync service", () => {
     vi.stubGlobal("fetch", vi.fn(buildFetchMock()));
   });
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -684,5 +685,239 @@ describe("sync service", () => {
     expect(demo.source).toBe("demo");
     expect(demo.profile.username).toBe("demo-adventurer");
     expect(demo.profile.displayTitle).toBe(demo.profile.title);
+  });
+
+  it("sets coveredThrough to the first run's start time so PRs merged during a multi-run backfill are imported on incremental sync", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const t1 = "2026-01-01T10:00:00.000Z";
+    const tMerge = "2026-01-01T10:05:00.000Z";
+    const t2 = "2026-01-01T10:10:00.000Z";
+    const t3 = "2026-01-01T10:15:00.000Z";
+    let pr11Merged = false;
+    let failPage2Once = true;
+
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
+      const raw = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const url = new URL(raw);
+      const page = Number.parseInt(url.searchParams.get("page") ?? "1", 10);
+      if (url.pathname === "/users/engcaiofonseca") {
+        return jsonResponse({ login: "EngCaioFonseca", id: 999, name: "Eng", avatar_url: null });
+      }
+      if (url.pathname === "/repos/chaoss/CollectOSS") {
+        return jsonResponse({ full_name: "chaoss/CollectOSS", name: "CollectOSS", owner: { login: "chaoss" }, html_url: "https://github.com/chaoss/CollectOSS", description: "CollectOSS" });
+      }
+      if (url.pathname === "/repos/chaoss/CollectOSS/pulls") {
+        const pr11 = {
+          id: 1001,
+          number: 11,
+          title: "Feature merged mid-backfill",
+          html_url: "https://github.com/chaoss/CollectOSS/pull/11",
+          state: pr11Merged ? "closed" : "open",
+          merged_at: pr11Merged ? tMerge : null,
+          updated_at: pr11Merged ? tMerge : "2026-01-01T09:00:00.000Z",
+          user: { login: "engcaiofonseca", id: 1 },
+        };
+        const pr12 = {
+          id: 1002,
+          number: 12,
+          title: "Earlier merged PR",
+          html_url: "https://github.com/chaoss/CollectOSS/pull/12",
+          state: "closed",
+          merged_at: "2026-01-01T08:00:00.000Z",
+          updated_at: "2026-01-01T08:00:00.000Z",
+          user: { login: "engcaiofonseca", id: 1 },
+        };
+        if (url.searchParams.get("sort") === "updated") {
+          return jsonResponse([pr11, pr12]);
+        }
+        if (page === 1) {
+          return jsonResponse([pr11], {
+            headers: { link: '<https://api.github.com/repos/chaoss/CollectOSS/pulls?page=2>; rel="next"' },
+          });
+        }
+        if (page === 2) {
+          if (failPage2Once) {
+            failPage2Once = false;
+            return jsonResponse({ message: "rate limit" }, {
+              status: 403,
+              headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "2000000000" },
+            });
+          }
+          return jsonResponse([pr12]);
+        }
+        return jsonResponse([]);
+      }
+      if (url.pathname.match(/\/repos\/chaoss\/CollectOSS\/pulls\/\d+\/reviews/)) {
+        return jsonResponse([]);
+      }
+      if (url.pathname === "/repos/chaoss/CollectOSS/issues") {
+        return jsonResponse([]);
+      }
+      return jsonResponse({ message: `unexpected ${url.pathname}` }, { status: 500 });
+    }));
+
+    const { syncFromGitHub } = await loadFresh();
+    const req: SyncRequest = { username: "engcaiofonseca", repositories: ["chaoss/CollectOSS"] };
+
+    vi.setSystemTime(new Date(t1));
+    const run1 = await syncFromGitHub(req);
+    expect(run1.partial).toBe(true);
+
+    // PR #11 is merged after page 1 was already scanned in run 1, before run 2 finishes.
+    pr11Merged = true;
+    vi.setSystemTime(new Date(t2));
+    const run2 = await syncFromGitHub(req);
+    expect(run2.partial).toBe(false);
+    const coverageAfterBackfill = run2.dashboard.repositories.find((repo: { id: string }) => repo.id === "chaoss/CollectOSS")?.coverage;
+    expect(coverageAfterBackfill?.coveredThrough).toBe(t1);
+    expect(coverageAfterBackfill?.lastSuccessfulSyncAt).toBe(t2);
+
+    // Next incremental sync must pick up PR #11 merged at tMerge (between t1 and t2).
+    vi.setSystemTime(new Date(t3));
+    const run3 = await syncFromGitHub(req);
+    expect(run3.partial).toBe(false);
+    expect(run3.dashboard.evidence.some((item: { id: string }) => item.id === "gh:pr:chaoss/collectoss:11")).toBe(true);
+  });
+
+  it("keeps the incremental sync start watermark across resume so PRs merged mid-resume are imported next sync", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const t0 = "2026-01-01T09:00:00.000Z";
+    const t1 = "2026-01-01T10:00:00.000Z";
+    const tMerge = "2026-01-01T10:05:00.000Z";
+    const t2 = "2026-01-01T10:10:00.000Z";
+    const t3 = "2026-01-01T10:15:00.000Z";
+    let stage: "backfill" | "inc1" | "inc2" | "inc3" = "backfill";
+
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
+      const raw = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const url = new URL(raw);
+      const page = Number.parseInt(url.searchParams.get("page") ?? "1", 10);
+      if (url.pathname === "/users/engcaiofonseca") {
+        return jsonResponse({ login: "EngCaioFonseca", id: 999, name: "Eng", avatar_url: null });
+      }
+      if (url.pathname === "/repos/chaoss/CollectOSS") {
+        return jsonResponse({ full_name: "chaoss/CollectOSS", name: "CollectOSS", owner: { login: "chaoss" }, html_url: "https://github.com/chaoss/CollectOSS", description: "CollectOSS" });
+      }
+      const pr11 = {
+        id: 1001,
+        number: 11,
+        title: "Baseline PR",
+        html_url: "https://github.com/chaoss/CollectOSS/pull/11",
+        state: "closed",
+        merged_at: "2026-01-01T08:00:00.000Z",
+        updated_at: "2026-01-01T08:00:00.000Z",
+        user: { login: "engcaiofonseca", id: 1 },
+      };
+      const pr12 = {
+        id: 1002,
+        number: 12,
+        title: "PR before inc1",
+        html_url: "https://github.com/chaoss/CollectOSS/pull/12",
+        state: "closed",
+        merged_at: "2026-01-01T09:30:00.000Z",
+        updated_at: "2026-01-01T09:30:00.000Z",
+        user: { login: "engcaiofonseca", id: 1 },
+      };
+      const pr13 = {
+        id: 1003,
+        number: 13,
+        title: "PR merged between inc1 and inc2",
+        html_url: "https://github.com/chaoss/CollectOSS/pull/13",
+        state: "closed",
+        merged_at: tMerge,
+        updated_at: tMerge,
+        user: { login: "engcaiofonseca", id: 1 },
+      };
+      if (url.pathname === "/repos/chaoss/CollectOSS/pulls") {
+        if (stage === "backfill") return jsonResponse([pr11]);
+        if (stage === "inc1") {
+          if (page === 1) {
+            return jsonResponse([pr12], {
+              headers: { link: '<https://api.github.com/repos/chaoss/CollectOSS/pulls?page=2>; rel="next"' },
+            });
+          }
+          return jsonResponse({ message: "rate limit" }, {
+            status: 403,
+            headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "2000000000" },
+          });
+        }
+        if (stage === "inc2") {
+          return page === 2 ? jsonResponse([pr11]) : jsonResponse([]);
+        }
+        return jsonResponse([pr13, pr12, pr11]);
+      }
+      if (url.pathname.match(/\/repos\/chaoss\/CollectOSS\/pulls\/\d+\/reviews/)) {
+        return jsonResponse([]);
+      }
+      if (url.pathname === "/repos/chaoss/CollectOSS/issues") {
+        return jsonResponse([]);
+      }
+      return jsonResponse({ message: `unexpected ${url.pathname}` }, { status: 500 });
+    }));
+
+    const { syncFromGitHub } = await loadFresh();
+    const req: SyncRequest = { username: "engcaiofonseca", repositories: ["chaoss/CollectOSS"] };
+
+    vi.setSystemTime(new Date(t0));
+    expect((await syncFromGitHub(req)).partial).toBe(false);
+
+    stage = "inc1";
+    vi.setSystemTime(new Date(t1));
+    expect((await syncFromGitHub(req)).partial).toBe(true);
+
+    stage = "inc2";
+    vi.setSystemTime(new Date(t2));
+    const inc2 = await syncFromGitHub(req);
+    expect(inc2.partial).toBe(false);
+    const coverageAfterInc2 = inc2.dashboard.repositories.find((repo: { id: string }) => repo.id === "chaoss/CollectOSS")?.coverage;
+    expect(coverageAfterInc2?.coveredThrough).toBe(t1);
+
+    stage = "inc3";
+    vi.setSystemTime(new Date(t3));
+    const inc3 = await syncFromGitHub(req);
+    expect(inc3.partial).toBe(false);
+    expect(inc3.dashboard.evidence.some((item: { id: string }) => item.id === "gh:pr:chaoss/collectoss:13")).toBe(true);
+  });
+
+  it("resumes older v3 checkpoints missing startedAt by falling back to current run start time", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const t2 = "2026-01-01T10:10:00.000Z";
+    const fetchSpy = vi.fn(buildFetchMock({ paginated: true }));
+    vi.stubGlobal("fetch", fetchSpy);
+    const { syncFromGitHub, readCoverage, updateCoverage } = await loadFresh();
+    const req: SyncRequest = { username: "engcaiofonseca", repositories: ["chaoss/CollectOSS"] };
+    await syncFromGitHub(req);
+
+    const current = readCoverage("engcaiofonseca", "chaoss/CollectOSS");
+    expect(current).not.toBeNull();
+    if (!current) throw new Error("coverage must exist");
+    current.coverage.backfillStatus = "partial";
+    current.coverage.canResume = true;
+    updateCoverage(current.coverage, {
+      version: 3,
+      mode: "backfill",
+      pullOrder: "created_asc_state_all_v1",
+      issueOrder: "created_asc_state_all_v2",
+      watermark: null,
+      phase: "pulls",
+      pullPage: 2,
+      pullIndex: 0,
+      reviewPage: 1,
+      issuePage: 1,
+    });
+
+    fetchSpy.mockClear();
+    vi.setSystemTime(new Date(t2));
+    const resumed = await syncFromGitHub(req);
+    expect(resumed.partial).toBe(false);
+    expect(resumed.warnings.join(" ")).not.toMatch(/legacy checkpoint format/i);
+    const pullsPages = fetchSpy.mock.calls
+      .map(([request]) => new URL(typeof request === "string" ? request : request instanceof URL ? request.toString() : request.url))
+      .filter((url) => url.pathname === "/repos/chaoss/CollectOSS/pulls")
+      .map((url) => url.searchParams.get("page"));
+    expect(pullsPages).toContain("2");
+    expect(pullsPages).not.toContain("1");
+    const coverage = resumed.dashboard.repositories.find((repo: { id: string }) => repo.id === "chaoss/CollectOSS")?.coverage;
+    expect(coverage?.coveredThrough).toBe(t2);
   });
 });

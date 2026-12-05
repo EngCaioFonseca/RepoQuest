@@ -32,6 +32,7 @@ type CoverageCheckpoint = {
   pullOrder: "created_asc_state_all_v1" | "updated_desc_state_all_v1";
   issueOrder: "created_asc_state_all_v2" | "updated_desc_state_all_v1";
   watermark: string | null;
+  startedAt: string | null;
   phase: "pulls" | "issues";
   pullPage: number;
   pullIndex: number;
@@ -88,13 +89,14 @@ function isSameActor(login: string | undefined | null, username: string): boolea
   return (login ?? "").toLowerCase() === username.toLowerCase();
 }
 
-function initialCheckpoint(mode: CoverageCheckpoint["mode"], watermark: string | null): CoverageCheckpoint {
+function initialCheckpoint(mode: CoverageCheckpoint["mode"], watermark: string | null, startedAt: string | null): CoverageCheckpoint {
   return {
     version: CHECKPOINT_VERSION,
     mode,
     pullOrder: mode === "incremental" ? INCREMENTAL_ORDER : PULL_ORDER,
     issueOrder: mode === "incremental" ? INCREMENTAL_ORDER : ISSUE_ORDER,
     watermark,
+    startedAt,
     phase: "pulls",
     pullPage: 1,
     pullIndex: 0,
@@ -119,6 +121,7 @@ function parseCheckpoint(value: unknown): { checkpoint: CoverageCheckpoint | nul
   const reviewPage = typeof row.reviewPage === "number" && row.reviewPage > 0 ? Math.floor(row.reviewPage) : 1;
   const issuePage = typeof row.issuePage === "number" && row.issuePage > 0 ? Math.floor(row.issuePage) : 1;
   const watermark = typeof row.watermark === "string" ? row.watermark : null;
+  const startedAt = typeof row.startedAt === "string" ? row.startedAt : null;
   return {
     checkpoint: {
       version: CHECKPOINT_VERSION,
@@ -126,6 +129,7 @@ function parseCheckpoint(value: unknown): { checkpoint: CoverageCheckpoint | nul
       pullOrder,
       issueOrder,
       watermark,
+      startedAt,
       phase,
       pullPage,
       pullIndex,
@@ -203,7 +207,8 @@ async function syncRepository(username: string, repositoryIdInput: string): Prom
     : incrementalMode
       ? existing?.coverage.coveredThrough ?? now
       : null;
-  const start = checkpoint ?? initialCheckpoint(incrementalMode ? "incremental" : "backfill", incrementalWatermark);
+  const runStartedAt = checkpoint?.startedAt ?? now;
+  const start = checkpoint ?? initialCheckpoint(incrementalMode ? "incremental" : "backfill", incrementalWatermark, runStartedAt);
   let pullPage = start.pullPage;
   let pullIndex = start.pullIndex;
   let reviewPage = start.reviewPage;
@@ -219,7 +224,7 @@ async function syncRepository(username: string, repositoryIdInput: string): Prom
   const emitted: ContributionEvidence[] = [];
   const requestLimitReached = (): boolean => requests >= requestLimit;
   const resumeCheckpoint = (): CoverageCheckpoint => ({
-    ...initialCheckpoint(incrementalMode ? "incremental" : "backfill", incrementalMode ? (start.watermark ?? null) : null),
+    ...initialCheckpoint(incrementalMode ? "incremental" : "backfill", incrementalMode ? (start.watermark ?? null) : null, runStartedAt),
     phase,
     pullPage,
     pullIndex,
@@ -382,7 +387,7 @@ async function syncRepository(username: string, repositoryIdInput: string): Prom
     finalCheckpoint = resumeCheckpoint();
   } else {
     coverage.backfillStatus = coverage.oldestEvidenceAt ? "complete" : "empty";
-    coverage.coveredThrough = now;
+    coverage.coveredThrough = runStartedAt;
     coverage.lastSuccessfulSyncAt = now;
     coverage.canResume = false;
   }
