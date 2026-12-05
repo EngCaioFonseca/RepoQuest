@@ -920,4 +920,44 @@ describe("sync service", () => {
     const coverage = resumed.dashboard.repositories.find((repo: { id: string }) => repo.id === "chaoss/CollectOSS")?.coverage;
     expect(coverage?.coveredThrough).toBe(t2);
   });
+
+  it("resumes older v3 incremental checkpoints missing startedAt from their own watermark", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const watermark = "2026-01-01T09:00:00.000Z";
+    const t2 = "2026-01-01T10:10:00.000Z";
+    const githubMock = buildFetchMock({ paginated: true });
+    vi.stubGlobal("fetch", vi.fn(githubMock));
+    const { syncFromGitHub, readCoverage, updateCoverage } = await loadFresh();
+    const req: SyncRequest = { username: "engcaiofonseca", repositories: ["chaoss/CollectOSS"] };
+    await syncFromGitHub(req);
+
+    const current = readCoverage("engcaiofonseca", "chaoss/CollectOSS");
+    if (!current) throw new Error("coverage must exist");
+    current.coverage.canResume = true;
+    updateCoverage(current.coverage, {
+      version: 3,
+      mode: "incremental",
+      pullOrder: "updated_desc_state_all_v1",
+      issueOrder: "updated_desc_state_all_v1",
+      watermark,
+      phase: "pulls",
+      pullPage: 2,
+      pullIndex: 0,
+      reviewPage: 1,
+      issuePage: 1,
+    });
+
+    // The remaining incremental pages are empty; only the completion watermark matters here.
+    vi.stubGlobal("fetch", vi.fn(async (request: Parameters<typeof fetch>[0]) => {
+      const url = new URL(typeof request === "string" ? request : request instanceof URL ? request.toString() : request.url);
+      return /\/(pulls|issues)$/.test(url.pathname) ? jsonResponse([]) : githubMock(request);
+    }));
+    vi.setSystemTime(new Date(t2));
+    const resumed = await syncFromGitHub(req);
+    expect(resumed.partial).toBe(false);
+    const coverage = resumed.dashboard.repositories.find((repo: { id: string }) => repo.id === "chaoss/CollectOSS")?.coverage;
+    // Activity on pages scanned before the upgrade may have changed after `watermark`;
+    // completing at the resumed run's time would mark it covered and skip it for good.
+    expect(coverage?.coveredThrough).toBe(watermark);
+  });
 });

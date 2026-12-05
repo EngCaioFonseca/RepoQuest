@@ -207,7 +207,9 @@ async function syncRepository(username: string, repositoryIdInput: string): Prom
     : incrementalMode
       ? existing?.coverage.coveredThrough ?? now
       : null;
-  const runStartedAt = checkpoint?.startedAt ?? now;
+  // Checkpoints written before `startedAt` existed: an incremental one still knows where its
+  // sync began (its watermark), which is the conservative choice; a backfill has nothing earlier.
+  const runStartedAt = checkpoint?.startedAt ?? (checkpoint?.mode === "incremental" ? checkpoint.watermark : null) ?? now;
   const start = checkpoint ?? initialCheckpoint(incrementalMode ? "incremental" : "backfill", incrementalWatermark, runStartedAt);
   let pullPage = start.pullPage;
   let pullIndex = start.pullIndex;
