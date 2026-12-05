@@ -469,6 +469,7 @@ export function deriveProgression(
   liveSyncAvailable: boolean,
   warnings: string[],
   lastSyncedAt: string | null,
+  now: Date,
   classPreferenceInput?: MagePreferenceInput,
   classPreferenceEditable = source !== "demo",
 ): DashboardSnapshot {
@@ -499,8 +500,7 @@ export function deriveProgression(
       .filter((item) => item.unlockedAt !== null)
       .map((item) => item.name),
   ];
-  const generatedAt = new Date();
-  const questBoard = deriveQuestBoard(evidence, scope, QUEST_SCORING, generatedAt);
+  const questBoard = deriveQuestBoard(evidence, scope, QUEST_SCORING, now);
   const progression: Progression = {
     scoringVersion: SCORING_VERSION,
     totalXp,
@@ -516,7 +516,7 @@ export function deriveProgression(
     scope,
     trackedRepositories,
     liveSyncAvailable,
-    generatedAt: generatedAt.toISOString(),
+    generatedAt: now.toISOString(),
     lastSyncedAt,
     profile: {
       ...buildProfileWithDisplayTitle(

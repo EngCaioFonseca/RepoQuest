@@ -84,7 +84,7 @@ describe("quest board", () => {
 
   it("does not change XP, level or rank", () => {
     const evidence = Array.from({ length: 12 }, (_, i) => item(`p${i}`, day(i * 40)));
-    const snapshot = deriveProgression({ username: "u", displayName: "U", avatarUrl: null }, [], evidence, GLOBAL, ["a/b"], "live", true, [], null);
+    const snapshot = deriveProgression({ username: "u", displayName: "U", avatarUrl: null }, [], evidence, GLOBAL, ["a/b"], "live", true, [], null, NOW);
     expect(snapshot.progression.totalXp).toBe(12 * 120);
     expect(snapshot.questLog.completed.length).toBeGreaterThan(0);
     expect(snapshot.quests.every((q) => q.rewardXp >= 0)).toBe(true);
