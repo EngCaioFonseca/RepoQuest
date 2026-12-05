@@ -4,7 +4,8 @@ import type { ContributorTally } from "@/lib/domain/leaderboard";
 import { KnownApiError } from "./api-error";
 import { GITHUB_USER_AGENT } from "./github-api";
 
-const COLLECTOSS_TIMEOUT_MS = 20_000;
+// An uncached contributors query on a large instance can take over a minute; CollectOSS caches it afterwards.
+const COLLECTOSS_TIMEOUT_MS = 120_000;
 const API_PATH = "/api/unstable";
 
 export class CollectossError extends KnownApiError {}
@@ -15,7 +16,9 @@ const count = z.union([z.number(), z.string(), z.null()]).transform((value) => {
   return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : 0;
 });
 
-const repoLookupSchema = z.array(z.object({ repo_id: z.union([z.number(), z.string()]) }).loose());
+const repoId = z.union([z.number(), z.string()]);
+const repoLookupSchema = z.array(z.object({ repo_id: repoId }).loose());
+const repoListSchema = z.array(z.object({ repo_id: repoId, url: z.string().nullable().optional() }).loose());
 
 const contributorRowSchema = z.object({
   user_id: z.string().nullable(),
@@ -76,18 +79,34 @@ function parseOrFail<T>(schema: z.ZodType<T>, value: unknown): T {
   return parsed.data;
 }
 
+/**
+ * The CollectOSS repo id of an `owner/name` slug. The owner lookup matches the stored name
+ * case-sensitively and by a path some instances leave unset, so a miss falls back to matching
+ * the canonical `github.com/owner/name` URL, case-insensitively, in the full repository list.
+ */
+async function findRepoId(base: string, repositoryId: string): Promise<string | null> {
+  const [owner, name] = repositoryId.split("/");
+  for (const candidate of new Set([name, name.toLowerCase()])) {
+    const matches = parseOrFail(repoLookupSchema, await getJson(base, `/owner/${encodeURIComponent(owner)}/repo/${encodeURIComponent(candidate)}`));
+    if (matches.length > 0) return String(matches[0].repo_id);
+  }
+  const wanted = `github.com/${repositoryId}`.toLowerCase();
+  const repos = parseOrFail(repoListSchema, await getJson(base, "/repos"));
+  const match = repos.find((repo) => repo.url?.toLowerCase().replace(/^https?:\/\//, "").replace(/(\.git)?\/?$/, "") === wanted);
+  return match ? String(match.repo_id) : null;
+}
+
 /** Per-contributor counts for one `owner/name` repository collected by the configured CollectOSS instance. */
 export async function fetchContributorTallies(repositoryId: string): Promise<ContributorTally[]> {
   const base = collectossApiBase();
   if (!base) {
     throw new CollectossError("collectoss_not_configured", "No CollectOSS instance is configured. Set COLLECTOSS_API_URL on the server.", 503);
   }
-  const [owner, name] = repositoryId.split("/");
-  const matches = parseOrFail(repoLookupSchema, await getJson(base, `/owner/${encodeURIComponent(owner)}/repo/${encodeURIComponent(name)}`));
-  if (matches.length === 0) {
+  const found = await findRepoId(base, repositoryId);
+  if (found === null) {
     throw new CollectossError("repository_not_collected", `${repositoryId} is not collected by the configured CollectOSS instance.`, 404);
   }
-  const repoId = encodeURIComponent(String(matches[0].repo_id));
+  const repoId = encodeURIComponent(found);
   const rows = parseOrFail(z.array(contributorRowSchema), await getJson(base, `/repos/${repoId}/contributors`));
   return rows
     .filter((row): row is typeof row & { user_id: string } => row.user_id !== null)

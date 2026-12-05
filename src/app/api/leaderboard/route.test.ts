@@ -112,6 +112,25 @@ describe("leaderboard route", () => {
     expect((await missing.json()).error.code).toBe("repository_not_collected");
   });
 
+  it("falls back to a case-insensitive URL match when the owner lookup misses", async () => {
+    const { POST } = await loadRoute();
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.startsWith(`${COLLECTOSS}/owner/`)) return jsonResponse([]);
+      if (url === `${COLLECTOSS}/repos`) return jsonResponse([{ repo_id: 1, url: "github.com/chaoss/other" }, { repo_id: 78007, url: "github.com/CHAOSS/8knot" }]);
+      if (url === `${COLLECTOSS}/repos/78007/contributors`) {
+        return jsonResponse([{ user_id: uuid(10), commits: 1, pull_requests: 0, issues: 0, commit_comments: 0, issue_comments: 0, pull_request_comments: 0 }]);
+      }
+      return jsonResponse({ id: 10, login: "alice", avatar_url: null });
+    }));
+    const response = await POST(post({ repository: "chaoss/8Knot" }));
+    expect(response.status).toBe(200);
+    expect((await response.json()).entries[0]).toMatchObject({ login: "alice", total: 1 });
+    expect(calls.slice(0, 3)).toEqual([`${COLLECTOSS}/owner/chaoss/repo/8Knot`, `${COLLECTOSS}/owner/chaoss/repo/8knot`, `${COLLECTOSS}/repos`]);
+  });
+
   it("maps an unreachable or refusing CollectOSS instance to safe errors", async () => {
     const { POST } = await loadRoute();
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("connect ECONNREFUSED"); }));
