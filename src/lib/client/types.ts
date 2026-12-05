@@ -1,12 +1,12 @@
 // Client view-model derived from src/lib/contracts.ts by normalize.ts.
-import { SKILL_TRACKS, type AiToolUsage, CharacterClassId, CharacterClassState, ContributorClassPreference, DashboardScope, MasteryDisciplineProgress, QuestTrack, Rank, Relic, Renown, RepositoryCoverage, SkillTrack, StorageStatus } from "@/lib/contracts";
+import { SKILL_TRACKS, type AiToolUsage, CharacterClassId, CharacterClassState, ContributorClassPreference, DashboardScope, EvidenceKind, MasteryDisciplineProgress, QuestTrack, Rank, Relic, Renown, RepositoryCoverage, SkillTrack, StorageStatus } from "@/lib/contracts";
 export type { QuestTrack, Relic, Renown };
 export type { Rank, SkillTrack as Track, RepositoryCoverage };
 export const TRACKS = SKILL_TRACKS;
 
 export interface TrackView { id: SkillTrack; name: string; level: number; xp: number; evidenceCount: number }
 export interface RepoView { slug: string; url: string; description: string; xp: number; evidenceCount: number; coverage: RepositoryCoverage }
-export interface ContributionView { id: string; kind: string; title: string; url: string; repo: string; track: SkillTrack; state: string; xp: number; occurredAt: string; reason: string }
+export interface ContributionView { id: string; kind: EvidenceKind; title: string; url: string; repo: string; track: SkillTrack; state: string; xp: number; occurredAt: string; reason: string }
 export interface AchievementView { id: string; name: string; description: string; track: string; unlocked: boolean; unlockedAt: string | null; progress: number; target: number; evidence: { label: string; url: string }[]; missingEvidence: number }
 export interface QuestView { id: string; chainId: string; tier: number; title: string; description: string; track: QuestTrack; progress: number; target: number; completed: boolean; rewardXp: number; reward: Relic; recommendation: string | null; endsAt: string | null }
 export interface CompletedQuestView { id: string; chainId: string; tier: number; title: string; description: string; track: QuestTrack; target: number; completedAt: string; levelAtCompletion: number; reward: Relic; evidence: { label: string; url: string }[]; missingEvidence: number }
