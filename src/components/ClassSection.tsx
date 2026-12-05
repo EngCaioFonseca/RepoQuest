@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { getClassGuide } from "@/lib/domain/classes";
 import type { CharacterClassId } from "@/lib/contracts";
 import { isIncomplete } from "@/lib/client/coverage";
+import { scopeQuery } from "@/lib/client/scope";
 import type { ClassEvidenceView, DashboardView } from "@/lib/client/types";
 import { Empty, Panel } from "./Primitives";
 import { ClassMiniIcon, ClassPortrait, SpecialtyBadgeIcon } from "./VisualObjects";
@@ -110,7 +112,7 @@ export function ClassSection({ view }: { view: DashboardView }) {
         </>
       )}
       {c.limits.length > 0 && <details className="more"><summary>Classification limits ({c.limits.length})</summary><ul className="limits small" aria-label="Classification limits">{c.limits.map((l, i) => <li key={i}>{l}</li>)}</ul></details>}
-      <p className="small"><a href={`/about${view.scope.kind === "repository" ? `?repository=${encodeURIComponent(view.scope.repositoryId)}` : ""}#classes`}>How classes are decided</a></p>
+      <p className="small"><Link href={`/about${scopeQuery(view.scope)}#classes`}>How classes are decided</Link></p>
     </Panel>
   );
 }
