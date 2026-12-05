@@ -3,6 +3,7 @@ import type { RepositoryCoverage, SkillTrack } from "@/lib/contracts";
 import { GITHUB_API_BASE, githubApiHeaders } from "./github-api";
 
 const REQUEST_TIMEOUT_MS = 15000;
+const SECONDARY_RATE_LIMIT_FALLBACK_MS = 60_000;
 
 export type GitHubFailureReason = NonNullable<RepositoryCoverage["failureReason"]>;
 
@@ -49,7 +50,20 @@ function retryAtFromRetryAfter(retryAfterHeader: string | null): string | undefi
   return undefined;
 }
 
-async function fetchJson<T>(path: string): Promise<FetchJsonResult<T>> {
+async function readErrorMessage(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as { message?: unknown };
+    return typeof body?.message === "string" ? body.message : "";
+  } catch {
+    return "";
+  }
+}
+
+function isSecondaryRateLimitMessage(message: string): boolean {
+  return /rate limit|abuse detection/i.test(message);
+}
+
+async function fetchJson<T>(path: string, resource: "repository" | "user" = "repository"): Promise<FetchJsonResult<T>> {
   const token = tokenOrThrow();
   let response: Response;
   try {
@@ -75,8 +89,18 @@ async function fetchJson<T>(path: string): Promise<FetchJsonResult<T>> {
     if ((response.status === 403 || response.status === 429) && response.headers.get("x-ratelimit-remaining") === "0") {
       throw new GitHubSyncError("GitHub API rate limit reached.", "rate_limited", retryAt ?? retryAfter);
     }
+    if (response.status === 403 && isSecondaryRateLimitMessage(await readErrorMessage(response))) {
+      throw new GitHubSyncError(
+        "GitHub secondary rate limit reached.",
+        "rate_limited",
+        retryAt ?? new Date(Date.now() + SECONDARY_RATE_LIMIT_FALLBACK_MS).toISOString(),
+      );
+    }
     if (response.status === 401) {
       throw new GitHubSyncError("GitHub authentication failed.", "permission_denied", retryAt);
+    }
+    if (response.status === 404 && resource === "user") {
+      throw new GitHubSyncError("GitHub user not found.", "permission_denied", retryAt);
     }
     if (response.status === 403 || response.status === 404) {
       throw new GitHubSyncError("Repository access denied or not found.", "permission_denied", retryAt);
@@ -87,7 +111,12 @@ async function fetchJson<T>(path: string): Promise<FetchJsonResult<T>> {
     throw new GitHubSyncError("GitHub request failed.", "provider_error", retryAt);
   }
 
-  const data = (await response.json()) as T;
+  let data: T;
+  try {
+    data = (await response.json()) as T;
+  } catch {
+    throw new GitHubSyncError("GitHub returned an invalid JSON response.", "provider_error");
+  }
   return {
     data,
     nextPage: parseNextPage(response.headers.get("link")),
@@ -130,7 +159,7 @@ export type GitHubIssue = {
 };
 
 export async function getUser(login: string): Promise<GitHubUser> {
-  const { data } = await fetchJson<GitHubUser>(`/users/${encodeURIComponent(login)}`);
+  const { data } = await fetchJson<GitHubUser>(`/users/${encodeURIComponent(login)}`, "user");
   return data;
 }
 
