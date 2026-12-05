@@ -9,6 +9,7 @@ import type {
   RelicRarity,
   Renown,
 } from "@/lib/contracts";
+import { isMergedPullRequest } from "./evidence";
 
 /**
  * Questlines never run out: completing a tier immediately reveals the next one, and every
@@ -127,7 +128,7 @@ export const QUEST_CHAINS: ChainDefinition[] = [
     description: (t, scope) => `Land ${plural(t, "merged pull request")} ${where(scope)}.`,
     relics: [["Iron Hammer", "🔨"], ["Tempered Blade", "🗡️"], ["Runed Anvil", "⚒️"], ["Forgemaster's Gauntlet", "🧤"], ["Starmetal Ingot", "🪙"], ["Molten Core", "🔥"], ["Worldforge Hammer", "⚡"]],
     relicBlurb: "Forged from merged pull requests.",
-    metric: countMetric((item) => item.kind === "pull_request"),
+    metric: countMetric(isMergedPullRequest),
     rewardXp: (remaining, _c, _t, _x, s) => remaining * s.xpPerItem.engineering,
   },
   {

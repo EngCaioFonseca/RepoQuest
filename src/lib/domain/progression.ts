@@ -12,6 +12,7 @@ import {
   type TrackProgress,
 } from "@/lib/contracts";
 import { buildProfileWithDisplayTitle, defaultClassPreference, deriveCharacterClass, withMagePreference, type MagePreferenceInput } from "./classes";
+import { isMergedPullRequest } from "./evidence";
 import { deriveMastery, getMasteryGuide } from "./mastery";
 import { deriveQuestBoard, type QuestScoring } from "./quests";
 
@@ -184,11 +185,6 @@ function prepareEvidence(input: ContributionEvidence[]): EvidenceState {
     byRepo.set(item.repositoryId, bucket);
   }
   return { evidence, byTrack, byRepo };
-}
-
-/** Pull requests earn credit only when actually merged; the domain never trusts a producer to have filtered. */
-function isMergedPullRequest(item: ContributionEvidence): boolean {
-  return item.kind === "pull_request" && item.state === "merged";
 }
 
 function mergedPullRequests(ctx: EvidenceState): ContributionEvidence[] {
