@@ -98,7 +98,8 @@ export async function POST(request: Request): Promise<Response> {
   inline blocks (see `pauseForRequestLimit`, `resumeCheckpoint` in `sync.ts`), and
   one predicate to a predicate plus its negation.
 - Collapse branches that do the same thing.
-- Delete dead code and unused imports as you go; `tsc` will not flag unused locals here.
+- Delete dead code and unused imports as you go; `npm run typecheck` rejects unused locals and parameters
+  (`noUnusedLocals`, `noUnusedParameters`), but not unused exports.
 - Canonicalize GitHub identities: logins to lowercase, repository slugs matched
   case-insensitively, stored as canonical `owner/name`.
 - Escape every dynamic value in SVG output (`esc()`), and only render

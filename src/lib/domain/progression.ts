@@ -10,8 +10,6 @@ import {
   type Repository,
   type SkillTrack,
   type TrackProgress,
-  type ContributorClassPreference,
-  type MasteryProgress,
 } from "@/lib/contracts";
 import { buildProfileWithDisplayTitle, defaultClassPreference, deriveCharacterClass, withMagePreference, type MagePreferenceInput } from "./classes";
 import { deriveMastery, getMasteryGuide } from "./mastery";
