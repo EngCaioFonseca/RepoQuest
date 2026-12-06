@@ -44,6 +44,7 @@ If the two disagree, ARCHITECTURE.md wins and this file is updated.
 | Coverage for a never-imported repository | `emptyCoverage(username, repositoryId, limitations?)` in `server/repository.ts` |
 | Mage preference input type | `MagePreferenceInput` in `domain/classes.ts` |
 | Global-only achievements | `GLOBAL_ONLY_ACHIEVEMENT_IDS` / `withoutGlobalOnly` in `domain/progression.ts` |
+| Does this evidence count as a merged PR? | `isMergedPullRequest` in `domain/evidence.ts` |
 
 When you write the same literal, type, SQL string, or object shape a second
 time, extract it. Name it after what it means, not where it is used.
