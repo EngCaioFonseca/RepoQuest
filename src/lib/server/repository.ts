@@ -1,5 +1,5 @@
 import "server-only";
-import type { AiToolUsage, ContributionEvidence, MageQuizAnswers, ProfilePreferencePatch, Repository, RepositoryCoverage } from "@/lib/contracts";
+import { hasValidEvidenceEnumValues, type AiToolUsage, type ContributionEvidence, type MageQuizAnswers, type ProfilePreferencePatch, type Repository, type RepositoryCoverage } from "@/lib/contracts";
 import { database, nowIso } from "./db";
 
 type CoverageCheckpoint = Record<string, unknown> | null;
@@ -223,7 +223,10 @@ export function readEvidence(username: string): ContributionEvidence[] {
     state: ContributionEvidence["state"];
     reason: string;
   }>;
-  return rows.map((row) => ({
+  // The cast above trusts SQLite, but rows can hold enum values outside the
+  // contract (hand-edited database or an older save); skipping them on read
+  // keeps one bad row from failing every dashboard GET.
+  return rows.filter(hasValidEvidenceEnumValues).map((row) => ({
     id: row.id,
     actor: { login: row.actor_login, id: row.actor_id },
     repositoryId: row.repository_id,

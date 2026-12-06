@@ -188,8 +188,13 @@ function prepareEvidence(input: ContributionEvidence[]): EvidenceState {
   return { evidence, byTrack, byRepo };
 }
 
+/** Pull requests earn credit only when actually merged; the domain never trusts a producer to have filtered. */
+function isMergedPullRequest(item: ContributionEvidence): boolean {
+  return item.kind === "pull_request" && item.state === "merged";
+}
+
 function mergedPullRequests(ctx: EvidenceState): ContributionEvidence[] {
-  return ctx.evidence.filter((item) => item.kind === "pull_request");
+  return ctx.evidence.filter(isMergedPullRequest);
 }
 
 function firstN(ids: string[], n: number): string[] {
@@ -449,11 +454,15 @@ function rankSUnlockedAt(baseEvidenceDesc: ContributionEvidence[], scope: Dashbo
 
 function applyXp(input: ContributionEvidence[]): ContributionEvidence[] {
   return input.map((item) => {
-    if (item.kind === "pull_request") {
+    if (isMergedPullRequest(item)) {
       return { ...item, xp: item.track === "documentation" ? XP_RULES.mergedDocumentationPr : XP_RULES.mergedEngineeringPr };
     }
     if (item.kind === "review") {
       return { ...item, xp: XP_RULES.submittedReview };
+    }
+    if (item.kind === "pull_request") {
+      // Unmerged pull requests earn no XP; only merged work is credited.
+      return { ...item, xp: 0 };
     }
     return { ...item, xp: XP_RULES.documentationIssue };
   });
