@@ -9,9 +9,13 @@
 import { z } from "zod";
 
 export type DataSource = "demo" | "live";
-export type SkillTrack = "engineering" | "documentation" | "review";
+export const skillTrackSchema = z.enum(["engineering", "documentation", "review"]);
+export type SkillTrack = z.infer<typeof skillTrackSchema>;
 export type Rank = "E" | "D" | "C" | "B" | "A" | "S";
-export type EvidenceKind = "pull_request" | "issue" | "review";
+export const evidenceKindSchema = z.enum(["pull_request", "issue", "review"]);
+export type EvidenceKind = z.infer<typeof evidenceKindSchema>;
+export const evidenceStateSchema = z.enum(["open", "closed", "merged", "submitted"]);
+export type EvidenceState = z.infer<typeof evidenceStateSchema>;
 export type CharacterClassId = "adventurer" | "healer" | "warrior" | "mage" | "scribe" | "guardian";
 export type CharacterClassState = "provisional" | "specialized" | "hybrid" | "ambiguous";
 export type TechnicalSpecialtyId = "general" | "backend" | "frontend" | "ai" | "systems" | "qa";
@@ -104,7 +108,7 @@ export interface ContributionEvidence {
   title: string;
   url: string;
   occurredAt: string;
-  state: "open" | "closed" | "merged" | "submitted";
+  state: EvidenceState;
   xp: number;
   /** Explains the scoring decision; source evidence is persisted separately. */
   reason: string;
@@ -410,8 +414,15 @@ export interface ApiError {
 }
 
 export const DEFAULT_REPOSITORIES = ["chaoss/8Knot", "chaoss/CollectOSS"] as const;
-export const SKILL_TRACKS: readonly SkillTrack[] = [
-  "engineering",
-  "documentation",
-  "review",
-];
+export const SKILL_TRACKS: readonly SkillTrack[] = skillTrackSchema.options;
+
+/**
+ * True when a stored evidence row's kind/track/state columns match the contract
+ * unions. Rows can carry unknown values (hand-edited database, or a save written
+ * by another version); readers skip failing rows instead of throwing.
+ */
+export function hasValidEvidenceEnumValues(row: { kind: unknown; track: unknown; state: unknown }): boolean {
+  return evidenceKindSchema.safeParse(row.kind).success
+    && skillTrackSchema.safeParse(row.track).success
+    && evidenceStateSchema.safeParse(row.state).success;
+}

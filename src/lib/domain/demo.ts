@@ -18,7 +18,7 @@ function coverage(username: string, repositoryId: string): RepositoryCoverage {
   };
 }
 
-export function buildDemoDashboard(scope: DashboardScope = { kind: "global" }): DashboardSnapshot {
+export function buildDemoDashboard(scope: DashboardScope, now: Date): DashboardSnapshot {
   const username = "demo-adventurer";
   const repositories: Repository[] = DEFAULT_REPOSITORIES.map((slug) => {
     const [owner, name] = slug.split("/");
@@ -54,6 +54,7 @@ export function buildDemoDashboard(scope: DashboardScope = { kind: "global" }): 
     false,
     ["Demo mode: no fabricated contributions are shown. Run live sync to import real GitHub history."],
     null,
+    now,
   );
   const repoById = new Map(snapshot.repositories.map((repo) => [repo.id, repo]));
   for (const item of snapshot.evidence) {

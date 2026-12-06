@@ -27,7 +27,12 @@ const RARITY_ORDER: RelicRarity[] = ["common", "uncommon", "rare", "epic", "myth
 
 export function deriveRelicVault(view: DashboardView): RelicVaultSummary {
   const unlockedAch = new Set(view.achievements.filter((a) => a.unlocked).map((a) => a.id));
-  const completedQuests = Math.max(view.questLog.completed.length, view.quests.filter((q) => q.completed).length);
+  const openedQuestIds = new Set<string>([
+    ...view.questLog.completed.map((q) => q.id),
+    ...view.quests.filter((q) => q.completed).map((q) => q.id),
+  ]);
+  const allQuestIds = new Set<string>([...openedQuestIds, ...view.quests.map((q) => q.id)]);
+  const completedQuests = openedQuestIds.size;
   const unlockedMonarchs = view.mastery.filter((m) => Boolean(m.unlockedAt));
   const isGlobal = view.scope.kind === "global";
 
@@ -208,7 +213,7 @@ export function deriveRelicVault(view: DashboardView): RelicVaultSummary {
     unlockedCount: items.filter((i) => i.unlocked).length,
     totalCount: items.length,
     chestsOpened: completedQuests,
-    chestsTotal: view.quests.length,
+    chestsTotal: allQuestIds.size,
     byRarity,
   };
 }

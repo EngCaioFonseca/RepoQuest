@@ -10,10 +10,9 @@ import {
   type Repository,
   type SkillTrack,
   type TrackProgress,
-  type ContributorClassPreference,
-  type MasteryProgress,
 } from "@/lib/contracts";
 import { buildProfileWithDisplayTitle, defaultClassPreference, deriveCharacterClass, withMagePreference, type MagePreferenceInput } from "./classes";
+import { isMergedPullRequest } from "./evidence";
 import { deriveMastery, getMasteryGuide } from "./mastery";
 import { deriveQuestBoard, type QuestScoring } from "./quests";
 
@@ -189,7 +188,7 @@ function prepareEvidence(input: ContributionEvidence[]): EvidenceState {
 }
 
 function mergedPullRequests(ctx: EvidenceState): ContributionEvidence[] {
-  return ctx.evidence.filter((item) => item.kind === "pull_request");
+  return ctx.evidence.filter(isMergedPullRequest);
 }
 
 function firstN(ids: string[], n: number): string[] {
@@ -449,11 +448,15 @@ function rankSUnlockedAt(baseEvidenceDesc: ContributionEvidence[], scope: Dashbo
 
 function applyXp(input: ContributionEvidence[]): ContributionEvidence[] {
   return input.map((item) => {
-    if (item.kind === "pull_request") {
+    if (isMergedPullRequest(item)) {
       return { ...item, xp: item.track === "documentation" ? XP_RULES.mergedDocumentationPr : XP_RULES.mergedEngineeringPr };
     }
     if (item.kind === "review") {
       return { ...item, xp: XP_RULES.submittedReview };
+    }
+    if (item.kind === "pull_request") {
+      // Unmerged pull requests earn no XP; only merged work is credited.
+      return { ...item, xp: 0 };
     }
     return { ...item, xp: XP_RULES.documentationIssue };
   });
@@ -469,6 +472,7 @@ export function deriveProgression(
   liveSyncAvailable: boolean,
   warnings: string[],
   lastSyncedAt: string | null,
+  now: Date,
   classPreferenceInput?: MagePreferenceInput,
   classPreferenceEditable = source !== "demo",
 ): DashboardSnapshot {
@@ -499,8 +503,7 @@ export function deriveProgression(
       .filter((item) => item.unlockedAt !== null)
       .map((item) => item.name),
   ];
-  const generatedAt = new Date();
-  const questBoard = deriveQuestBoard(evidence, scope, QUEST_SCORING, generatedAt);
+  const questBoard = deriveQuestBoard(evidence, scope, QUEST_SCORING, now);
   const progression: Progression = {
     scoringVersion: SCORING_VERSION,
     totalXp,
@@ -516,7 +519,7 @@ export function deriveProgression(
     scope,
     trackedRepositories,
     liveSyncAvailable,
-    generatedAt: generatedAt.toISOString(),
+    generatedAt: now.toISOString(),
     lastSyncedAt,
     profile: {
       ...buildProfileWithDisplayTitle(

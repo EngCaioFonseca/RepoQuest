@@ -97,4 +97,54 @@ describe("deriveRelicVault", () => {
     expect(globalVault.items.some((i) => i.id === "wayfarer-astrolabe")).toBe(true);
     expect(repoVault.items.some((i) => i.id === "wayfarer-astrolabe")).toBe(false);
   });
+
+  it("keeps chestsOpened <= chestsTotal when questLog.completed exceeds active quests", () => {
+    const reward = { id: "r1", name: "Forge Hammer", rarity: "common" as const, icon: "🔨", description: "desc" };
+    const completed = [1, 2, 3, 4].map((tier) => ({
+      id: `quest-engineering-${tier}`,
+      chainId: "engineering",
+      tier,
+      title: `Forge ${tier}`,
+      description: "desc",
+      track: "engineering" as const,
+      target: tier,
+      completedAt: `2026-0${tier}-01T00:00:00.000Z`,
+      levelAtCompletion: tier,
+      reward,
+      evidence: [],
+      missingEvidence: 0,
+    }));
+    const bounty = {
+      id: "bounty-2026-11",
+      chainId: "bounty",
+      tier: 1,
+      title: "Monthly bounty: Nov 2026",
+      description: "desc",
+      track: "general" as const,
+      target: 3,
+      completedAt: "2026-11-10T00:00:00.000Z",
+      levelAtCompletion: 4,
+      reward,
+      evidence: [],
+      missingEvidence: 0,
+    };
+
+    const vault = deriveRelicVault(
+      makeView({
+        quests: [
+          { id: "bounty-2026-11", chainId: "bounty", tier: 1, title: "Monthly bounty: Nov 2026", description: "desc", track: "general", progress: 3, target: 3, completed: true, rewardXp: 0, reward, recommendation: null, endsAt: null },
+          { id: "quest-engineering-5", chainId: "engineering", tier: 5, title: "Forge 5", description: "desc", track: "engineering", progress: 4, target: 5, completed: false, rewardXp: 0, reward, recommendation: null, endsAt: null },
+          { id: "quest-docs-1", chainId: "documentation", tier: 1, title: "Docs 1", description: "desc", track: "documentation", progress: 0, target: 1, completed: false, rewardXp: 0, reward, recommendation: null, endsAt: null },
+        ],
+        questLog: {
+          completed: [...completed, bounty],
+          renown: { points: 50, rank: "Wayfarer", nextRank: null, nextRankPoints: null },
+        },
+      }),
+    );
+
+    expect(vault.chestsOpened).toBe(5);
+    expect(vault.chestsTotal).toBe(7);
+    expect(vault.chestsOpened).toBeLessThanOrEqual(vault.chestsTotal);
+  });
 });

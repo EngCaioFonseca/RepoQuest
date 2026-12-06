@@ -44,6 +44,7 @@ If the two disagree, ARCHITECTURE.md wins and this file is updated.
 | Coverage for a never-imported repository | `emptyCoverage(username, repositoryId, limitations?)` in `server/repository.ts` |
 | Mage preference input type | `MagePreferenceInput` in `domain/classes.ts` |
 | Global-only achievements | `GLOBAL_ONLY_ACHIEVEMENT_IDS` / `withoutGlobalOnly` in `domain/progression.ts` |
+| Does this evidence count as a merged PR? | `isMergedPullRequest` in `domain/evidence.ts` |
 
 When you write the same literal, type, SQL string, or object shape a second
 time, extract it. Name it after what it means, not where it is used.
@@ -75,7 +76,9 @@ export async function POST(request: Request): Promise<Response> {
 
 - Validation lives in Zod schemas in `contracts.ts`; routes never hand-roll it.
 - Never serialize tokens, request headers, or raw `Error` objects.
-- `GET` routes never call GitHub and never write to SQLite.
+- `GET` routes never call GitHub and never write to SQLite, with one allowed
+  exception: the one-time cloud restore before the first dashboard build when
+  the local database has no player (per `docs/ARCHITECTURE.md`).
 
 ## Persistence
 
@@ -96,7 +99,8 @@ export async function POST(request: Request): Promise<Response> {
   inline blocks (see `pauseForRequestLimit`, `resumeCheckpoint` in `sync.ts`), and
   one predicate to a predicate plus its negation.
 - Collapse branches that do the same thing.
-- Delete dead code and unused imports as you go; `tsc` will not flag unused locals here.
+- Delete dead code and unused imports as you go; `npm run typecheck` rejects unused locals and parameters
+  (`noUnusedLocals`, `noUnusedParameters`), but not unused exports.
 - Canonicalize GitHub identities: logins to lowercase, repository slugs matched
   case-insensitively, stored as canonical `owner/name`.
 - Escape every dynamic value in SVG output (`esc()`), and only render

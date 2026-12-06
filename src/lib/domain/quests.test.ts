@@ -42,6 +42,13 @@ describe("quest board", () => {
     expect(next).toMatchObject({ id: "quest-engineering-5", tier: 3, progress: 4, target: 5, rewardXp: 120 });
   });
 
+  it("forges only merged pull requests", () => {
+    const evidence = [item("open", day(0), { state: "open" }), item("closed", day(1), { state: "closed" }), item("p1", day(2))];
+    const { quests, questLog } = deriveQuestBoard(evidence, GLOBAL, scoring, NOW);
+    expect(questLog.completed.filter((q) => q.chainId === "engineering").map((q) => q.evidenceIds)).toEqual([["p1"]]);
+    expect(quests.find((q) => q.chainId === "engineering")).toMatchObject({ progress: 1 });
+  });
+
   it("never runs out of tiers", () => {
     const evidence = Array.from({ length: 130 }, (_, i) => item(`p${i}`, day(i)));
     const { quests, questLog } = deriveQuestBoard(evidence, GLOBAL, scoring, NOW);
@@ -84,7 +91,7 @@ describe("quest board", () => {
 
   it("does not change XP, level or rank", () => {
     const evidence = Array.from({ length: 12 }, (_, i) => item(`p${i}`, day(i * 40)));
-    const snapshot = deriveProgression({ username: "u", displayName: "U", avatarUrl: null }, [], evidence, GLOBAL, ["a/b"], "live", true, [], null);
+    const snapshot = deriveProgression({ username: "u", displayName: "U", avatarUrl: null }, [], evidence, GLOBAL, ["a/b"], "live", true, [], null, NOW);
     expect(snapshot.progression.totalXp).toBe(12 * 120);
     expect(snapshot.questLog.completed.length).toBeGreaterThan(0);
     expect(snapshot.quests.every((q) => q.rewardXp >= 0)).toBe(true);

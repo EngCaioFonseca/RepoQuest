@@ -4,7 +4,7 @@ import { normalizeDashboard } from "./normalize";
 
 describe("normalizeDashboard", () => {
   it("preserves contract EvidenceKind values on contributions", () => {
-    const base = buildDemoDashboard();
+    const base = buildDemoDashboard({ kind: "global" }, new Date("2024-04-01T12:00:00Z"));
     const view = normalizeDashboard({
       ...base,
       evidence: [

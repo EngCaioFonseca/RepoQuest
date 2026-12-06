@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import type { StorageStatus } from "@/lib/contracts";
+import { hasValidEvidenceEnumValues, type StorageStatus } from "@/lib/contracts";
 import { database, isMemoryDatabase } from "./db";
 
 /**
@@ -229,6 +229,9 @@ function importSave(save: PlayerSave): boolean {
     `);
     for (const row of save.evidence) {
       if (row.username !== username) continue;
+      // A hand-edited or forward-version save can carry enum values outside the
+      // contract; skip those rows instead of importing state the dashboard cannot read.
+      if (!hasValidEvidenceEnumValues(row)) continue;
       insertEvidence.run(...EVIDENCE_COLUMNS.map((column) => row[column]));
     }
     const syncState = save.syncState;

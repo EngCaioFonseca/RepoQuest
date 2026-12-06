@@ -40,7 +40,7 @@ export async function buildDashboardSnapshot(forUsername?: string | null, reques
   if (!username) {
     const trackedRepositories = [...DEFAULT_REPOSITORIES];
     const scope = resolveTrackedScope(requestedScope, trackedRepositories);
-    const demo = buildDemoDashboard(scope);
+    const demo = buildDemoDashboard(scope, new Date());
     demo.trackedRepositories = trackedRepositories;
     demo.liveSyncAvailable = liveSyncAvailable;
     demo.classPreference = defaultClassPreference(false);
@@ -102,6 +102,7 @@ export async function buildDashboardSnapshot(forUsername?: string | null, reques
     liveSyncAvailable,
     scopeWarnings(scope, [...sync.warnings, ...mapWarnings(coverageRows)]),
     sync.lastSyncedAt,
+    new Date(),
     classPreference,
     true,
   );

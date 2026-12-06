@@ -9,6 +9,7 @@ import type {
   RelicRarity,
   Renown,
 } from "@/lib/contracts";
+import { isMergedPullRequest } from "./evidence";
 
 /**
  * Questlines never run out: completing a tier immediately reveals the next one, and every
@@ -127,7 +128,7 @@ export const QUEST_CHAINS: ChainDefinition[] = [
     description: (t, scope) => `Land ${plural(t, "merged pull request")} ${where(scope)}.`,
     relics: [["Iron Hammer", "🔨"], ["Tempered Blade", "🗡️"], ["Runed Anvil", "⚒️"], ["Forgemaster's Gauntlet", "🧤"], ["Starmetal Ingot", "🪙"], ["Molten Core", "🔥"], ["Worldforge Hammer", "⚡"]],
     relicBlurb: "Forged from merged pull requests.",
-    metric: countMetric((item) => item.kind === "pull_request"),
+    metric: countMetric(isMergedPullRequest),
     rewardXp: (remaining, _c, _t, _x, s) => remaining * s.xpPerItem.engineering,
   },
   {
@@ -250,10 +251,11 @@ export function deriveRenown(completed: CompletedQuest[]): Renown {
 export type QuestBoard = { quests: Quest[]; questLog: QuestLog };
 
 /**
- * Deterministic: the same evidence, scope and month always produce the same board and log.
- * `evidence` must already carry credited XP.
+ * Deterministic: the same evidence, scope, scoring and `now` always produce the
+ * same board and log. `now` fixes the active bounty month; `evidence` must
+ * already carry credited XP.
  */
-export function deriveQuestBoard(evidence: ContributionEvidence[], scope: DashboardScope, scoring: QuestScoring, now: Date = new Date()): QuestBoard {
+export function deriveQuestBoard(evidence: ContributionEvidence[], scope: DashboardScope, scoring: QuestScoring, now: Date): QuestBoard {
   const chrono = evidence
     .filter((item) => Number.isFinite(Date.parse(item.occurredAt)))
     .sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt) || a.id.localeCompare(b.id));

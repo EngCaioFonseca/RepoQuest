@@ -2,6 +2,7 @@
 const STORE = "repoquest.panels.v1";
 type State = Record<string, boolean>;
 
+const EMPTY_STATE: State = Object.freeze({});
 let state: State | null = null;
 const listeners = new Set<() => void>();
 
@@ -24,7 +25,7 @@ function write(next: State) {
 
 export const subscribePanels = (fn: () => void): (() => void) => { listeners.add(fn); return () => listeners.delete(fn); };
 export const panelSnapshot = (): State => read();
-export const serverPanelSnapshot = (): State => ({});
+export const serverPanelSnapshot = (): State => EMPTY_STATE;
 export const isPanelOpen = (s: State, id: string, defaultOpen: boolean): boolean => s[id] ?? defaultOpen;
 export const setPanelOpen = (id: string, open: boolean): void => write({ ...read(), [id]: open });
 export const setPanelsOpen = (ids: readonly string[], open: boolean): void => write({ ...read(), ...Object.fromEntries(ids.map((id) => [id, open])) });

@@ -57,6 +57,7 @@ export function Dashboard() {
   const changeScope = (s: ScopeSel) => {
     scopeRef.current = s; setScope(s); setShareMsg(null);
     try { localStorage.setItem(SCOPE_STORE, JSON.stringify(s)); } catch { /* ignore */ }
+    try { window.history.replaceState(null, "", `${window.location.pathname}${scopeQuery(s)}${window.location.hash}`); } catch { /* ignore */ }
   };
 
   useEffect(() => {
