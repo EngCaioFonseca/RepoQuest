@@ -75,7 +75,9 @@ export async function POST(request: Request): Promise<Response> {
 
 - Validation lives in Zod schemas in `contracts.ts`; routes never hand-roll it.
 - Never serialize tokens, request headers, or raw `Error` objects.
-- `GET` routes never call GitHub and never write to SQLite.
+- `GET` routes never call GitHub and never write to SQLite, with one allowed
+  exception: the one-time cloud restore before the first dashboard build when
+  the local database has no player (per `docs/ARCHITECTURE.md`).
 
 ## Persistence
 
