@@ -1,4 +1,4 @@
-import type { ApiError as ApiErrorBody, ContributorClassPreference, DashboardSnapshot, ProfilePreferencePatch, SyncRequest, SyncResponse } from "@/lib/contracts";
+import type { ApiError as ApiErrorBody, ContributorClassPreference, DashboardSnapshot, Leaderboard, ProfilePreferencePatch, SyncRequest, SyncResponse } from "@/lib/contracts";
 import { normalizeDashboard, normalizeSync } from "./normalize";
 import { scopeMatches, scopeQuery, type ScopeSel } from "./scope";
 import { ApiError, type DashboardView, type SyncSummary } from "./types";
@@ -40,6 +40,13 @@ export async function savePreference(username: string, preference: ProfilePrefer
   const res = await call("/api/profile", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ username, preference }) });
   if (!res.ok) throw await readError(res);
   return (await res.json()) as { username: string; preference: ContributorClassPreference };
+}
+
+/** POST /api/leaderboard. Reads CollectOSS contributor stats for one tracked repository; may resolve and cache GitHub logins. */
+export async function fetchLeaderboard(repository: string): Promise<Leaderboard> {
+  const res = await call("/api/leaderboard", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ repository }) });
+  if (!res.ok) throw await readError(res);
+  return (await res.json()) as Leaderboard;
 }
 
 export const shareUrl = (scope: ScopeSel): string => `/api/share${scopeQuery(scope)}`;

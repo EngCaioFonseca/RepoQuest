@@ -22,4 +22,10 @@ describe("scope parsing", () => {
     expect(resolved).toEqual({ kind: "repository", repositoryId: "chaoss/8Knot" });
     expect(() => resolveTrackedScope({ kind: "repository", repositoryId: "chaoss/other" }, ["chaoss/8Knot"])).toThrow(ScopeError);
   });
+
+  it("falls back to the default repositories only before any selection", async () => {
+    const { trackedRepositoriesOf } = await import("./scope");
+    expect(trackedRepositoriesOf([])).toEqual(["chaoss/8Knot", "chaoss/CollectOSS"]);
+    expect(trackedRepositoriesOf(["octocat/hello"])).toEqual(["octocat/hello"]);
+  });
 });

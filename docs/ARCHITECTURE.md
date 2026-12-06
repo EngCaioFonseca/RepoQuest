@@ -110,6 +110,17 @@ not a publishing service.
 Dashboard/share responses must reflect current persisted state rather than
 being frozen at build time or served from an unrelated user's cached snapshot.
 
+`POST /api/leaderboard` accepts `{ repository }`, a tracked slug resolved like
+the scope query (untracked → 404 `repository_not_tracked`). It reads
+per-contributor counts from the CollectOSS instance in `COLLECTOSS_API_URL`
+(`/owner/:owner/repo/:repo`, then `/repos/:repo_id/contributors`). Ranking and
+GitHub-id decoding of CollectOSS contributor UUIDs (byte 0 = platform 1,
+bytes 1–4 = user id) are pure domain functions. Logins resolve from the
+`github_users` cache and evidence actors first, then GitHub `/user/:id`; the
+only write is that cache. A GitHub failure leaves names unresolved with a
+warning instead of failing. Leaderboard counts are CollectOSS data, not
+RepoQuest evidence, and never affect XP or progression.
+
 ## Evidence, history, and persistence
 
 SQLite stores source evidence independently of the derived XP projection.

@@ -383,3 +383,29 @@ details.level-group:not([open]) > summary { margin-bottom: 0; }
 @media (max-width: 520px) {
   .vault-banner, .quest-row, .ach-row { grid-template-columns: 1fr; }
 }
+
+/* leaderboard */
+.lb-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: var(--s4) 0; }
+.lb-controls select { min-height: 44px; padding: var(--s2) var(--s3); border-radius: var(--r); border: 1px solid var(--rule-2); background: var(--slate-2); color: var(--bone); font: inherit; }
+.lb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--s3); margin: var(--s4) 0; padding: 0; list-style: none; }
+.lb-card { background: var(--slate); border: 1px solid var(--rule); border-top: 3px solid var(--verd-d); border-radius: var(--r); padding: var(--s3) var(--s4); }
+.lb-card.podium-1 { border-top-color: var(--warn); }
+.lb-card.podium-2 { border-top-color: var(--mute); }
+.lb-card.podium-3 { border-top-color: var(--copper); }
+.lb-card.you { border-color: var(--verd); box-shadow: 0 0 0 1px var(--verd) inset; }
+.lb-head { display: flex; align-items: center; gap: var(--s3); }
+.lb-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--slate-2); border: 1px solid var(--rule-2); flex: none; }
+.lb-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s2); }
+.lb-who h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-you { font-size: var(--t-sm); font-weight: 700; color: #04201a; background: var(--verd); border-radius: var(--r); padding: 0 var(--s2); }
+.lb-pos { font: 700 var(--t-sm) var(--sans); border: 1px solid var(--rule-2); border-radius: 999px; padding: 0 var(--s2); color: var(--bone); }
+.lb-total { margin: var(--s2) 0 var(--s1); color: var(--mute); font-size: var(--t-sm); }
+.lb-total strong { color: var(--bone); font-size: var(--t-md); }
+.lb-bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--slate-2); }
+.lb-commits { background: var(--verd); } .lb-prs { background: var(--frost); } .lb-issues { background: var(--warn); } .lb-comments { background: var(--amethyst); }
+.lb-stats { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s1) var(--s3); margin-top: var(--s3); font-size: var(--t-sm); }
+.lb-stats div { display: flex; justify-content: space-between; gap: var(--s2); }
+.lb-stats dt { color: var(--mute); display: flex; align-items: center; gap: var(--s1); }
+.lb-stats dd { margin: 0; font-variant-numeric: tabular-nums; }
+.lb-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.lb-you-h { margin-top: var(--s5); }

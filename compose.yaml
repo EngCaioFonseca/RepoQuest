@@ -6,6 +6,8 @@ services:
     environment:
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       CLOUD_SAVE: ${CLOUD_SAVE:-}
+      COLLECTOSS_API_URL: ${COLLECTOSS_API_URL:-}
+      COLLECTOSS_API_TOKEN: ${COLLECTOSS_API_TOKEN:-}
       DATABASE_PATH: /app/data/repoquest.db
     volumes:
       - repoquest-data:/app/data
