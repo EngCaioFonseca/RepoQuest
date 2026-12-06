@@ -38,6 +38,8 @@ function backendSeries(count: number, monthStarts: string[], repositoryId = "cha
   return out;
 }
 
+const NOW = new Date("2024-06-01T12:00:00Z");
+
 describe("mastery", () => {
   it("unlocks at exact boundary of 20 contributions and 3 months using latest required gate date", () => {
     const evidence = [
@@ -181,6 +183,7 @@ describe("mastery", () => {
       true,
       [],
       null,
+      NOW,
       { isAiEngineer: true, aiToolUsage: "ai_first", mageQuiz: null },
       true,
     );
@@ -219,6 +222,7 @@ describe("mastery", () => {
       true,
       [],
       null,
+      NOW,
       { isAiEngineer: true, aiToolUsage: "ai_first", mageQuiz: null },
       true,
     );
@@ -261,6 +265,7 @@ describe("mastery", () => {
       true,
       [],
       null,
+      NOW,
       { isAiEngineer: false, aiToolUsage: "unspecified", mageQuiz: null },
       true,
     );
@@ -308,6 +313,7 @@ describe("mastery", () => {
       true,
       [],
       null,
+      NOW,
       { isAiEngineer: false, aiToolUsage: "none", mageQuiz: null },
       true,
     );
