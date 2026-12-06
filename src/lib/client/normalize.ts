@@ -40,7 +40,7 @@ export function normalizeDashboard(s: DashboardSnapshot): DashboardView {
     tracks,
     repositories: (s.repositories ?? []).map((r) => ({ slug: r.id, url: safeUrl(r.url) || `https://github.com/${r.id}`, description: r.description, xp: r.xp, evidenceCount: r.evidenceCount, coverage: r.coverage })),
     contributions: [...(s.evidence ?? [])].sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt)).map((e) => ({
-      id: e.id, kind: e.kind.replace("_", " "), title: e.title, url: safeUrl(e.url), repo: e.repositoryId, track: e.track, state: e.state, xp: e.xp, occurredAt: e.occurredAt, reason: e.reason,
+      id: e.id, kind: e.kind, title: e.title, url: safeUrl(e.url), repo: e.repositoryId, track: e.track, state: e.state, xp: e.xp, occurredAt: e.occurredAt, reason: e.reason,
     })),
     achievements: (s.achievements ?? []).map((a) => ({
       id: a.id, name: a.name, description: a.description, track: a.track, unlocked: a.unlockedAt !== null, unlockedAt: a.unlockedAt, progress: a.progress, target: Math.max(1, a.target),
